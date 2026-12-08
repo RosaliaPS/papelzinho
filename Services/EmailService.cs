@@ -59,9 +59,11 @@ public class EmailService
         using var smtp = new SmtpClient();
 
         await smtp.ConnectAsync(
-            host,
-            porta,
-            SecureSocketOptions.StartTls);
+    host,
+    porta,
+    porta == 465
+        ? SecureSocketOptions.SslOnConnect
+        : SecureSocketOptions.StartTls);;
 
         await smtp.AuthenticateAsync(
             usuario,
