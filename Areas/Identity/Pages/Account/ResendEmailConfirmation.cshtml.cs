@@ -107,11 +107,11 @@ public string? StatusMessage { get; private set; }
                 }
             }
             catch (Exception ex)
-            {
-                _logger.LogWarning(
-                    "Falha no reenvio de confirmação: {TipoErro}",
-                    ex.GetType().Name);
-            }
+{
+    _logger.LogWarning(
+        ex,
+        "Falha no reenvio de confirmação de e-mail.");
+}
         }
 
         StatusMessage = "Se o e-mail informado estiver cadastrado, " +
