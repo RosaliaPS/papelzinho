@@ -15,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 var noMonster = builder.Configuration["Papelzinho:Hospedagem"]
     == "MonsterASP";
 
+// Configuracao da hospedagem
 if (noMonster)
 {
     var pastaPrivada = Path.GetFullPath(
@@ -22,27 +23,32 @@ if (noMonster)
             builder.Environment.ContentRootPath,
             "..", "private"));
 
+    var pastaChaves = Path.Combine(pastaPrivada, "keys");
+
     Directory.CreateDirectory(pastaPrivada);
+    Directory.CreateDirectory(pastaChaves);
 
     builder.Configuration["ConnectionStrings:DefaultConnection"] =
         $"Data Source={Path.Combine(pastaPrivada, "papelzinho.db")}";
 
     builder.Services.AddDataProtection()
-        .PersistKeysToFileSystem(
-            new DirectoryInfo(Path.Combine(pastaPrivada, "keys")))
+        .PersistKeysToFileSystem(new DirectoryInfo(pastaChaves))
         .SetApplicationName("Papelzinho");
 }
 
+// Blazor e Razor Pages
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
 
 builder.Services.AddRazorPages();
 
+// Banco de dados
 builder.Services.AddDbContextFactory<AppDbContext>(options =>
     options.UseSqlite(
         builder.Configuration.GetConnectionString(
             "DefaultConnection")));
 
+// Autenticacao
 builder.Services.AddDefaultIdentity<IdentityUser>(options =>
 {
     options.SignIn.RequireConfirmedAccount = true;
@@ -56,13 +62,14 @@ builder.Services.AddDefaultIdentity<IdentityUser>(options =>
     options.Password.RequireNonAlphanumeric = true;
 
     options.Lockout.MaxFailedAccessAttempts = 5;
+
     options.Lockout.DefaultLockoutTimeSpan =
         TimeSpan.FromMinutes(5);
 })
-
 .AddEntityFrameworkStores<AppDbContext>()
 .AddErrorDescriber<PortugueseIdentityErrorDescriber>();
 
+// Cookies de autenticacao
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.Cookie.Name = "Papelzinho.Auth";
@@ -85,14 +92,18 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddCascadingAuthenticationState();
 
+// Servicos da aplicacao
 builder.Services.AddScoped<SorteioService>();
 
 builder.Services.AddScoped<EmailService>();
+
 builder.Services.AddScoped<IEmailSender, IdentityEmailSender>();
+
 builder.Services.AddScoped<IdentityLinkService>();
 
 builder.Services.AddScoped<EnvioResultadoService>();
 
+// Limitacao de solicitacoes
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode =
@@ -160,6 +171,7 @@ builder.Services.AddRateLimiter(options =>
 
 var app = builder.Build();
 
+// Inicializacao do banco de dados na hospedagem
 if (noMonster)
 {
     using var scope = app.Services.CreateScope();
@@ -168,8 +180,12 @@ if (noMonster)
         .GetRequiredService<AppDbContext>();
 
     await db.Database.MigrateAsync();
+
+    app.Logger.LogInformation(
+        "Banco de dados do Papelzinho inicializado com sucesso.");
 }
 
+// Tratamento de erros
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler(
