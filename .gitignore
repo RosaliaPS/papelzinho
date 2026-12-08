@@ -1,0 +1,50 @@
+# Arquivos de compilação
+bin/
+obj/
+
+# Banco de dados e backups
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.bak
+*.backup
+
+# Configurações potencialmente sensíveis
+appsettings.json
+appsettings.*.json
+secrets.json
+.env
+.env.*
+*.pfx
+*.p12
+
+# Configurações locais
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+
+# Logs
+*.log
+
+# Arquivos temporários
+*.tmp
+*.temp
+
+# Testes
+TestResults/
+
+# Arquivos de publicação
+publish/
+
+# Arquivos do sistema operacional
+.DS_Store
+Thumbs.db
+
+# Arquivos de origem ainda não identificada
+/dir
+/dotnet
+# Exemplo público de configuração
+!appsettings.example.json

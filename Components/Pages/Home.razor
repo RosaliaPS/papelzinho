@@ -1,0 +1,210 @@
+﻿
+@page "/"
+
+@using Microsoft.AspNetCore.Components.Authorization
+
+<PageTitle>Papelzinho | Amigo oculto online</PageTitle>
+
+<div class="home">
+
+    <section class="apresentacao">
+
+        <div class="apresentacao-conteudo">
+
+            <h1>Organize seu amigo oculto online.</h1>
+
+            <p>
+                Crie um grupo, defina os valores dos presentes
+                e compartilhe o convite com os participantes.
+                Os resultados do sorteio são enviados
+                individualmente por e-mail.
+            </p>
+
+            <div class="acoes">
+
+                <AuthorizeView>
+                    <Authorized>
+
+                        <a href="/criar-sorteio"
+                           class="botao-principal">
+                            Criar grupo
+                        </a>
+
+                        <a href="/meus-grupos"
+                           class="botao-secundario">
+                            Meus grupos
+                        </a>
+
+                    </Authorized>
+
+                    <NotAuthorized>
+
+                        <a href="/Identity/Account/Register"
+                           data-enhance-nav="false"
+                           class="botao-principal">
+                            Criar grupo
+                        </a>
+
+                        <a href="/Identity/Account/Login"
+                           data-enhance-nav="false"
+                           class="botao-secundario">
+                            Entrar
+                        </a>
+
+                    </NotAuthorized>
+                </AuthorizeView>
+
+            </div>
+
+            <p class="informacao">
+                Gratuito. Mínimo de três participantes por grupo.
+            </p>
+
+        </div>
+
+        <div class="ilustracao" aria-hidden="true">
+
+            <div class="papel papel-um">
+                <span>Amigo oculto</span>
+                <strong>?</strong>
+            </div>
+
+            <div class="papel papel-dois">
+                <span>Seu sorteado</span>
+                <div class="linha"></div>
+                <div class="linha linha-menor"></div>
+            </div>
+
+            <div class="envelope">
+                <div class="dobra"></div>
+                <div class="selo"></div>
+            </div>
+
+        </div>
+
+    </section>
+
+    <section class="funcionamento">
+
+        <h2>Como funciona</h2>
+
+        <div class="etapas">
+
+            <article class="etapa">
+
+                <span class="numero">01</span>
+
+                <h3>Crie um grupo</h3>
+
+                <p>
+                    Informe o nome do grupo, a data da
+                    confraternização e a faixa de valores
+                    dos presentes.
+                </p>
+
+            </article>
+
+            <article class="etapa">
+
+                <span class="numero">02</span>
+
+                <h3>Compartilhe o convite</h3>
+
+                <p>
+                    Envie o link aos participantes.
+                    Cada pessoa poderá informar até
+                    quatro sugestões de presentes.
+                </p>
+
+            </article>
+
+            <article class="etapa">
+
+                <span class="numero">03</span>
+
+                <h3>Realize o sorteio</h3>
+
+                <p>
+                    Após a confirmação dos e-mails,
+                    realize o sorteio pelo painel.
+                    Cada participante receberá seu resultado.
+                </p>
+
+            </article>
+
+        </div>
+
+    </section>
+
+    <section class="duvidas">
+
+        <h2>Dúvidas frequentes</h2>
+
+        <details>
+
+            <summary>
+                Os participantes precisam criar uma conta?
+            </summary>
+
+            <p>
+                Não. Apenas o organizador precisa criar uma
+                conta. Os participantes se cadastram pelo
+                link de convite e confirmam seus e-mails.
+            </p>
+
+        </details>
+
+        <details>
+
+            <summary>
+                O organizador consegue visualizar os resultados?
+            </summary>
+
+            <p>
+                O painel do organizador não exibe os nomes
+                sorteados. Cada resultado é enviado
+                individualmente ao participante.
+            </p>
+
+        </details>
+
+        <details>
+
+            <summary>
+                Posso alterar o grupo depois do sorteio?
+            </summary>
+
+            <p>
+                Não. Após a realização do sorteio, as
+                inscrições são encerradas e os dados
+                do grupo não podem mais ser alterados.
+            </p>
+
+        </details>
+
+        <details>
+
+            <summary>
+                Não recebi o e-mail. O que devo fazer?
+            </summary>
+
+            <p>
+                Confira a pasta de spam e verifique se
+                o endereço cadastrado está correto.
+                Se necessário, solicite um reenvio
+                ao organizador.
+            </p>
+
+        </details>
+
+    </section>
+
+    <footer class="rodape">
+
+        <strong>papelzinho</strong>
+
+        <small>© @DateTime.Now.Year Papelzinho</small>
+
+    </footer>
+
+</div>

@@ -1,0 +1,96 @@
+﻿
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.AspNetCore.Components.Forms
+
+<nav class="navegacao" aria-label="Menu principal">
+
+    <a href="/" class="marca">
+
+    <img src="/images/papelzinho.svg"
+         width="30"
+         height="34"
+         alt="" />
+
+    <span>papelzinho</span>
+
+</a>
+
+    <AuthorizeView>
+
+        <Authorized>
+
+            <div class="links">
+
+                <NavLink href="/meus-grupos"
+                         class="link-menu">
+
+                    Meus grupos
+
+                </NavLink>
+
+            </div>
+
+            <div class="acoes-menu">
+
+                <a href="/criar-sorteio"
+                   class="botao-menu">
+
+                    Criar grupo
+
+                </a>
+
+                <a href="/Identity/Account/Manage"
+                   data-enhance-nav="false"
+                   class="link-conta">
+
+                    Minha conta
+
+                </a>
+
+                <form method="post"
+                      action="/Identity/Account/Logout?returnUrl=%2F"
+                      data-enhance="false"
+                      class="form-sair">
+
+                    <AntiforgeryToken />
+
+                    <button type="submit"
+                            class="botao-sair">
+
+                        Sair
+
+                    </button>
+
+                </form>
+
+            </div>
+
+        </Authorized>
+
+        <NotAuthorized>
+
+            <div class="acoes-menu">
+
+                <a href="/Identity/Account/Login"
+                   data-enhance-nav="false"
+                   class="link-conta">
+
+                    Entrar
+
+                </a>
+
+                <a href="/Identity/Account/Register"
+                   data-enhance-nav="false"
+                   class="botao-menu">
+
+                    Criar conta
+
+                </a>
+
+            </div>
+
+        </NotAuthorized>
+
+    </AuthorizeView>
+
+</nav>

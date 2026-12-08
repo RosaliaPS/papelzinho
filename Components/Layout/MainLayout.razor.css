@@ -1,0 +1,48 @@
+
+.site {
+    min-height: 100vh;
+    background: #f5f1e8;
+}
+
+.cabecalho {
+    background: #fffdf7;
+    border-bottom: 1px solid #ded8cc;
+}
+
+.conteudo {
+    width: 100%;
+    max-width: 1240px;
+    margin: 0 auto;
+    padding: 32px 24px 48px;
+}
+
+#blazor-error-ui {
+    display: none;
+    position: fixed;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    padding: 16px 24px;
+    background: #fff3cd;
+    color: #664d03;
+    border-top: 1px solid #e6d6a5;
+    z-index: 1000;
+}
+
+#blazor-error-ui .reload {
+    margin-left: 12px;
+    color: inherit;
+    font-weight: 600;
+}
+
+#blazor-error-ui .dismiss {
+    position: absolute;
+    right: 24px;
+    cursor: pointer;
+}
+
+@media (max-width: 600px) {
+    .conteudo {
+        padding: 24px 16px;
+    }
+}

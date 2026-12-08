@@ -1,0 +1,988 @@
+
+@page "/meus-grupos"
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+@using AmigoOculto.Models
+@using AmigoOculto.Data
+@using AmigoOculto.Services
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using Microsoft.Extensions.Configuration
+@using Microsoft.JSInterop
+@using System.Security.Claims
+@using System.Globalization
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+@inject IConfiguration Configuracao
+@inject EnvioResultadoService EnvioService
+
+<PageTitle>Meus grupos | Papelzinho</PageTitle>
+
+<div class="painel-cabecalho">
+    <h1>Meus grupos</h1>
+
+    <a href="/criar-sorteio" class="btn btn-primary">
+        Criar grupo
+    </a>
+</div>
+
+@if (!string.IsNullOrEmpty(erro))
+{
+    <div class="alert alert-danger">@erro</div>
+}
+
+@if (!string.IsNullOrEmpty(sucesso))
+{
+    <div class="alert alert-success">@sucesso</div>
+}
+
+@if (carregando)
+{
+    <p>Carregando grupos...</p>
+}
+else if (grupos.Count == 0)
+{
+    <div class="estado-vazio">
+        <h3>Nenhum grupo cadastrado</h3>
+        <p>Crie um grupo para cadastrar os participantes.</p>
+
+        <a href="/criar-sorteio" class="btn btn-primary">
+            Criar grupo
+        </a>
+    </div>
+}
+else
+{
+    <div class="painel">
+
+        <aside class="grupos">
+
+            <h4>Grupos cadastrados</h4>
+
+            @foreach (var grupo in grupos)
+            {
+                <button
+                    class="grupo-item @(grupoSelecionadoId == grupo.Id ? "selecionado" : "")"
+                    disabled="@processando"
+                    @onclick="() => SelecionarGrupo(grupo)">
+
+                    <strong>@grupo.Nome</strong>
+
+                    <small>
+                        @grupo.Participantes.Count participante(s)
+                    </small>
+
+                    <small>
+                        @(grupo.SorteioRealizado
+                            ? "Sorteio realizado"
+                            : "Inscrições abertas")
+                    </small>
+
+                </button>
+            }
+
+        </aside>
+
+        @if (GrupoAtual is Grupo atual)
+        {
+            <section class="grupo-detalhes">
+
+                <div class="grupo-cabecalho">
+
+                    <div>
+                        <h2>@atual.Nome</h2>
+
+                        <p class="text-muted">
+                            @atual.DataConfraternizacao.ToString("dd/MM/yyyy")
+                            ·
+                            @FormatarValor(atual.ValorMinimo)
+                            a
+                            @FormatarValor(atual.ValorMaximo)
+                        </p>
+                    </div>
+
+                    <button class="btn btn-outline-secondary btn-sm"
+                            disabled="@processando"
+                            @onclick="AtualizarAsync">
+                        Atualizar
+                    </button>
+
+                </div>
+
+                <div class="abas">
+
+                    @foreach (var item in abas)
+                    {
+                        <button
+                            class="aba @(abaAtual == item ? "ativa" : "")"
+                            disabled="@processando"
+                            @onclick="() => abaAtual = item">
+
+                            @item
+
+                        </button>
+                    }
+
+                </div>
+
+                @if (abaAtual == "Visão geral")
+                {
+                    <div class="indicadores">
+
+                        <div class="indicador">
+                            <small>Participantes</small>
+                            <strong>@atual.Participantes.Count</strong>
+                        </div>
+
+                        <div class="indicador">
+                            <small>E-mails confirmados</small>
+                            <strong>
+                                @atual.Participantes.Count(p => p.EmailConfirmado)/@atual.Participantes.Count
+                            </strong>
+                        </div>
+
+                        <div class="indicador">
+                            <small>Resultados enviados</small>
+                            <strong>
+                                @emailsEnviados.GetValueOrDefault(atual.Id)/@atual.Participantes.Count
+                            </strong>
+                        </div>
+
+                    </div>
+
+                    @if (!atual.SorteioRealizado)
+                    {
+                        <h4>Link de convite</h4>
+
+                        <div class="input-group mb-3">
+
+                            <input class="form-control"
+                                   value="@GerarLink(atual.Id)"
+                                   readonly />
+
+                            <button class="btn btn-outline-primary"
+                                    disabled="@processando"
+                                    @onclick="() => CopiarLinkAsync(atual.Id)">
+                                Copiar
+                            </button>
+
+                        </div>
+
+                        <a href="@GerarLink(atual.Id)"
+                           target="_blank"
+                           rel="noopener noreferrer">
+                            Abrir convite
+                        </a>
+                    }
+                    else
+                    {
+                        <div class="alert alert-success">
+                            Sorteio realizado. Inscrições encerradas.
+                        </div>
+                    }
+                }
+                else if (abaAtual == "Participantes")
+                {
+                    @if (atual.Participantes.Count == 0)
+                    {
+                        <p>Nenhum participante cadastrado.</p>
+                    }
+
+                    @foreach (var participante in atual.Participantes.OrderBy(p => p.Nome))
+                    {
+                        <div class="participante">
+
+                            <div>
+                                <strong>@participante.Nome</strong>
+
+                                <div class="text-muted small">
+                                    @participante.Email
+                                </div>
+
+                                @if (participante.EmailConfirmado)
+                                {
+                                    <span class="status confirmado">
+                                        E-mail confirmado
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="status pendente">
+                                        Confirmação pendente
+                                    </span>
+                                }
+                            </div>
+
+                            @if (!atual.SorteioRealizado)
+                            {
+                                <div class="participante-acoes">
+
+                                    @if (!participante.EmailConfirmado)
+                                    {
+                                        <button class="btn btn-outline-primary btn-sm"
+                                                disabled="@processando"
+                                                @onclick="() => ReenviarConfirmacaoAsync(atual.Id, participante.Id)">
+                                            Reenviar confirmação
+                                        </button>
+                                    }
+
+                                    <button class="btn btn-outline-secondary btn-sm"
+                                            disabled="@processando"
+                                            @onclick="() => AbrirEdicao(participante)">
+                                        Editar nome
+                                    </button>
+
+                                    <button class="btn btn-outline-danger btn-sm"
+                                            disabled="@processando"
+                                            @onclick="() => RemoverParticipanteAsync(atual.Id, participante.Id)">
+                                        Remover
+                                    </button>
+
+                                </div>
+                            }
+
+                            @if (participanteEditadoId == participante.Id &&
+                                 !atual.SorteioRealizado)
+                            {
+                                <div class="edicao-participante">
+
+                                    <label class="form-label">
+                                        Nome
+                                    </label>
+
+                                    <input class="form-control mb-2"
+                                           maxlength="120"
+                                           disabled="@processando"
+                                           @bind="nomeParticipante" />
+
+                                    <button class="btn btn-primary btn-sm"
+                                            disabled="@processando"
+                                            @onclick="() => SalvarParticipanteAsync(atual.Id, participante.Id)">
+                                        Salvar
+                                    </button>
+
+                                    <button class="btn btn-outline-secondary btn-sm"
+                                            disabled="@processando"
+                                            @onclick="CancelarEdicao">
+                                        Cancelar
+                                    </button>
+
+                                </div>
+                            }
+
+                        </div>
+                    }
+                }
+                else if (abaAtual == "Configurações")
+                {
+                    @if (atual.SorteioRealizado)
+                    {
+                        <div class="alert alert-info">
+                            As configurações não podem ser alteradas
+                            após o sorteio.
+                        </div>
+                    }
+                    else
+                    {
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                Nome do grupo
+                            </label>
+
+                            <input class="form-control"
+                                   maxlength="120"
+                                   disabled="@processando"
+                                   @bind="nomeGrupo" />
+
+                        </div>
+
+                        <div class="row mb-3">
+
+                            <div class="col-md-6">
+                                <label class="form-label">
+                                    Valor mínimo
+                                </label>
+
+                                <input type="number"
+                                       class="form-control"
+                                       min="0.01"
+                                       step="0.01"
+                                       disabled="@processando"
+                                       @bind="valorMinimo" />
+                            </div>
+
+                            <div class="col-md-6">
+                                <label class="form-label">
+                                    Valor máximo
+                                </label>
+
+                                <input type="number"
+                                       class="form-control"
+                                       min="0.01"
+                                       step="0.01"
+                                       disabled="@processando"
+                                       @bind="valorMaximo" />
+                            </div>
+
+                        </div>
+
+                        <div class="mb-3">
+
+                            <label class="form-label">
+                                Data da confraternização
+                            </label>
+
+                            <input type="date"
+                                   class="form-control"
+                                   disabled="@processando"
+                                   @bind="dataConfraternizacao" />
+
+                        </div>
+
+                        <button class="btn btn-primary"
+                                disabled="@processando"
+                                @onclick="() => SalvarGrupoAsync(atual.Id)">
+                            Salvar alterações
+                        </button>
+
+                        <hr />
+
+                        <h4>Excluir grupo</h4>
+
+                        <p class="text-muted">
+                            Os participantes e suas sugestões
+                            também serão excluídos.
+                        </p>
+
+                        <button class="btn btn-outline-danger"
+                                disabled="@processando"
+                                @onclick="() => ExcluirGrupoAsync(atual.Id)">
+                            Excluir grupo
+                        </button>
+                    }
+                }
+                else if (abaAtual == "Sorteio")
+                {
+                    @if (atual.SorteioRealizado)
+                    {
+                        <div class="alert alert-success">
+                            Sorteio realizado.
+                        </div>
+
+                        <p>
+                            E-mails enviados:
+                            @emailsEnviados.GetValueOrDefault(atual.Id)
+                            de
+                            @atual.Participantes.Count
+                        </p>
+
+                        @if (emailsEnviados.GetValueOrDefault(atual.Id) <
+                             atual.Participantes.Count)
+                        {
+                            <button class="btn btn-primary"
+                                    disabled="@(processando || !ParticipantesValidos(atual))"
+                                    @onclick="() => ExecutarSorteioAsync(atual.Id, false)">
+                                Enviar resultados pendentes
+                            </button>
+
+                            @if (!ParticipantesValidos(atual))
+                            {
+                                <p class="text-muted mt-2">
+                                    Existem participantes sem confirmação
+                                    ou autorização de recebimento.
+                                </p>
+                            }
+                        }
+                    }
+                    else
+                    {
+                        <h4>Requisitos para o sorteio</h4>
+
+                        <p>
+                            Participantes cadastrados:
+                            @atual.Participantes.Count
+                        </p>
+
+                        <p>
+                            Confirmações pendentes:
+                            @atual.Participantes.Count(p => !p.EmailConfirmado)
+                        </p>
+
+                        @if (!ParticipantesValidos(atual))
+                        {
+                            <div class="alert alert-warning">
+                                São necessários pelo menos três
+                                participantes com e-mails confirmados
+                                e autorização de recebimento.
+                            </div>
+                        }
+
+                        <button class="btn btn-primary"
+                                disabled="@(processando || !ParticipantesValidos(atual))"
+                                @onclick="() => ExecutarSorteioAsync(atual.Id, true)">
+
+                            @if (processando)
+{
+    <span class="spinner-border spinner-border-sm me-2"
+          role="status"
+          aria-hidden="true"></span>
+
+    <span>Processando sorteio...</span>
+}
+else
+{
+    <span>Realizar sorteio</span>
+}
+
+                        </button>
+                    }
+                }
+
+            </section>
+        }
+
+    </div>
+}
+
+@code {
+    private readonly string[] abas =
+    {
+        "Visão geral",
+        "Participantes",
+        "Configurações",
+        "Sorteio"
+    };
+
+    private List<Grupo> grupos = new();
+
+    private Dictionary<Guid, int> emailsEnviados = new();
+
+    private Guid? grupoSelecionadoId;
+    private Guid? participanteEditadoId;
+
+    private string abaAtual = "Visão geral";
+
+    private string nomeGrupo = string.Empty;
+    private string nomeParticipante = string.Empty;
+
+    private decimal valorMinimo;
+    private decimal valorMaximo;
+
+    private DateTime dataConfraternizacao;
+
+    private bool carregando;
+    private bool processando;
+
+    private string erro = string.Empty;
+    private string sucesso = string.Empty;
+
+    private Grupo? GrupoAtual =>
+        grupos.FirstOrDefault(g => g.Id == grupoSelecionadoId);
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarGruposAsync();
+    }
+
+    private async Task<string> ObterUsuarioIdAsync()
+    {
+        var estado =
+            await AuthProvider.GetAuthenticationStateAsync();
+
+        var usuarioId = estado.User.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+
+        if (estado.User.Identity?.IsAuthenticated != true ||
+            string.IsNullOrWhiteSpace(usuarioId))
+        {
+            throw new InvalidOperationException(
+                "Acesso não autorizado.");
+        }
+
+        return usuarioId;
+    }
+
+    private async Task CarregarGruposAsync()
+    {
+        carregando = true;
+
+        try
+        {
+            string usuarioId = await ObterUsuarioIdAsync();
+
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            grupos = await db.Grupos
+                .AsNoTracking()
+                .Where(g => g.OrganizadorId == usuarioId)
+                .Include(g => g.Participantes)
+                .OrderBy(g => g.DataConfraternizacao)
+                .ToListAsync();
+
+            var ids = grupos.Select(g => g.Id).ToList();
+
+            emailsEnviados = await db.Sorteios
+                .Where(s => ids.Contains(s.GrupoId) &&
+                            s.MensagemEnviada)
+                .GroupBy(s => s.GrupoId)
+                .Select(g => new
+                {
+                    Id = g.Key,
+                    Total = g.Count()
+                })
+                .ToDictionaryAsync(g => g.Id, g => g.Total);
+
+            if (GrupoAtual is null)
+            {
+                grupoSelecionadoId =
+                    grupos.FirstOrDefault()?.Id;
+
+                abaAtual = "Visão geral";
+            }
+
+            PreencherConfiguracoes();
+        }
+        catch (Exception)
+        {
+            grupos.Clear();
+            emailsEnviados.Clear();
+
+            grupoSelecionadoId = null;
+
+            erro = "Não foi possível carregar os grupos.";
+        }
+        finally
+        {
+            carregando = false;
+        }
+    }
+
+    private async Task AtualizarAsync()
+    {
+        if (processando)
+        {
+            return;
+        }
+
+        erro = string.Empty;
+        sucesso = string.Empty;
+
+        CancelarEdicao();
+
+        await CarregarGruposAsync();
+    }
+
+    private void SelecionarGrupo(Grupo grupo)
+    {
+        grupoSelecionadoId = grupo.Id;
+        abaAtual = "Visão geral";
+
+        erro = string.Empty;
+        sucesso = string.Empty;
+
+        CancelarEdicao();
+        PreencherConfiguracoes();
+    }
+
+    private void PreencherConfiguracoes()
+    {
+        if (GrupoAtual is not Grupo grupo)
+        {
+            return;
+        }
+
+        nomeGrupo = grupo.Nome;
+        valorMinimo = grupo.ValorMinimo;
+        valorMaximo = grupo.ValorMaximo;
+
+        dataConfraternizacao =
+            grupo.DataConfraternizacao;
+    }
+
+    private async Task<Grupo> BuscarGrupoAsync(
+        AppDbContext db,
+        Guid grupoId,
+        bool exigirAberto = true)
+    {
+        string usuarioId = await ObterUsuarioIdAsync();
+
+        var grupo = await db.Grupos
+            .FirstOrDefaultAsync(g =>
+                g.Id == grupoId &&
+                g.OrganizadorId == usuarioId);
+
+        if (grupo is null)
+        {
+            throw new InvalidOperationException(
+                "Grupo não encontrado.");
+        }
+
+        if (exigirAberto &&
+            (grupo.SorteioRealizado ||
+             await db.Sorteios.AnyAsync(s => s.GrupoId == grupoId)))
+        {
+            throw new InvalidOperationException(
+                "O sorteio já foi realizado.");
+        }
+
+        return grupo;
+    }
+
+    private async Task ExecutarAsync(
+        Func<Task<string>> operacao)
+    {
+        if (processando)
+        {
+            return;
+        }
+
+        processando = true;
+
+        erro = string.Empty;
+        sucesso = string.Empty;
+
+        try
+        {
+            sucesso = await operacao();
+        }
+        catch (InvalidOperationException ex)
+        {
+            erro = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            erro = "Não foi possível concluir a operação.";
+
+            Console.WriteLine(
+                $"Falha na operação: {ex.GetType().Name}");
+        }
+        finally
+        {
+            await CarregarGruposAsync();
+
+            processando = false;
+        }
+    }
+
+    private async Task SalvarGrupoAsync(Guid grupoId)
+    {
+        if (string.IsNullOrWhiteSpace(nomeGrupo) ||
+            nomeGrupo.Trim().Length > 120)
+        {
+            erro = "Informe um nome válido.";
+            return;
+        }
+
+        if (valorMinimo <= 0 || valorMaximo < valorMinimo)
+        {
+            erro = "Confira os valores dos presentes.";
+            return;
+        }
+
+        if (dataConfraternizacao.Date < DateTime.Today)
+        {
+            erro = "A data não pode estar no passado.";
+            return;
+        }
+
+        await ExecutarAsync(async () =>
+        {
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            await using var transacao =
+                await db.Database.BeginTransactionAsync();
+
+            var grupo = await BuscarGrupoAsync(db, grupoId);
+
+            grupo.Nome = nomeGrupo.Trim();
+            grupo.ValorMinimo = valorMinimo;
+            grupo.ValorMaximo = valorMaximo;
+
+            grupo.DataConfraternizacao =
+                dataConfraternizacao.Date;
+
+            await db.SaveChangesAsync();
+            await transacao.CommitAsync();
+
+            return "Alterações salvas.";
+        });
+    }
+
+    private async Task ExcluirGrupoAsync(Guid grupoId)
+    {
+        if (!await JS.InvokeAsync<bool>(
+            "confirm",
+            "Excluir o grupo e todos os seus participantes?"))
+        {
+            return;
+        }
+
+        await ExecutarAsync(async () =>
+        {
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            await using var transacao =
+                await db.Database.BeginTransactionAsync();
+
+            var grupo = await BuscarGrupoAsync(db, grupoId);
+
+            db.Grupos.Remove(grupo);
+
+            await db.SaveChangesAsync();
+            await transacao.CommitAsync();
+
+            grupoSelecionadoId = null;
+
+            return "Grupo excluído.";
+        });
+    }
+
+    private void AbrirEdicao(Participante participante)
+    {
+        participanteEditadoId = participante.Id;
+        nomeParticipante = participante.Nome;
+    }
+
+    private void CancelarEdicao()
+    {
+        participanteEditadoId = null;
+        nomeParticipante = string.Empty;
+    }
+
+    private async Task SalvarParticipanteAsync(
+        Guid grupoId, Guid participanteId)
+    {
+        if (string.IsNullOrWhiteSpace(nomeParticipante) ||
+            nomeParticipante.Trim().Length > 120)
+        {
+            erro = "Informe um nome válido.";
+            return;
+        }
+
+        await ExecutarAsync(async () =>
+        {
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            await using var transacao =
+                await db.Database.BeginTransactionAsync();
+
+            await BuscarGrupoAsync(db, grupoId);
+
+            var participante = await db.Participantes
+                .FirstOrDefaultAsync(p =>
+                    p.Id == participanteId &&
+                    p.GrupoId == grupoId)
+                ?? throw new InvalidOperationException(
+                    "Participante não encontrado.");
+
+            participante.Nome = nomeParticipante.Trim();
+
+            await db.SaveChangesAsync();
+            await transacao.CommitAsync();
+
+            CancelarEdicao();
+
+            return "Participante atualizado.";
+        });
+    }
+
+    private async Task RemoverParticipanteAsync(
+        Guid grupoId, Guid participanteId)
+    {
+        if (!await JS.InvokeAsync<bool>(
+            "confirm",
+            "Remover o participante e suas sugestões?"))
+        {
+            return;
+        }
+
+        await ExecutarAsync(async () =>
+        {
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            await using var transacao =
+                await db.Database.BeginTransactionAsync();
+
+            await BuscarGrupoAsync(db, grupoId);
+
+            var participante = await db.Participantes
+                .FirstOrDefaultAsync(p =>
+                    p.Id == participanteId &&
+                    p.GrupoId == grupoId)
+                ?? throw new InvalidOperationException(
+                    "Participante não encontrado.");
+
+            db.Participantes.Remove(participante);
+
+            await db.SaveChangesAsync();
+            await transacao.CommitAsync();
+
+            CancelarEdicao();
+
+            return "Participante removido.";
+        });
+    }
+
+    private async Task ReenviarConfirmacaoAsync(
+        Guid grupoId, Guid participanteId)
+    {
+        await ExecutarAsync(async () =>
+        {
+            var servico = new ConfirmacaoEmailService(
+                DbFactory, Configuracao);
+
+            Participante participante;
+            string token;
+
+            await using (var db =
+                await DbFactory.CreateDbContextAsync())
+            {
+                await using var transacao =
+                    await db.Database.BeginTransactionAsync();
+
+                await BuscarGrupoAsync(db, grupoId);
+
+                participante = await db.Participantes
+                    .FirstOrDefaultAsync(p =>
+                        p.Id == participanteId &&
+                        p.GrupoId == grupoId)
+                    ?? throw new InvalidOperationException(
+                        "Participante não encontrado.");
+
+                if (participante.EmailConfirmado)
+                {
+                    return "O e-mail já foi confirmado.";
+                }
+
+                if (!participante.AutorizaEmail ||
+                    string.IsNullOrWhiteSpace(participante.Email))
+                {
+                    throw new InvalidOperationException(
+                        "E-mail ou autorização inválidos.");
+                }
+
+                if (participante.TokenEmailExpiraEm
+                        is DateTime expira &&
+                    expira > DateTime.UtcNow
+                        .AddHours(24).AddMinutes(-2))
+                {
+                    throw new InvalidOperationException(
+                        "Aguarde dois minutos para reenviar.");
+                }
+
+                token = servico.PrepararConfirmacao(participante);
+
+                await db.SaveChangesAsync();
+                await transacao.CommitAsync();
+            }
+
+            await servico.EnviarConfirmacaoAsync(
+                participante, token);
+
+            return "Confirmação reenviada. O link anterior não é mais válido.";
+        });
+    }
+
+    private bool ParticipantesValidos(Grupo grupo)
+    {
+        return grupo.Participantes.Count >= 3 &&
+               grupo.Participantes.All(p =>
+                   p.EmailConfirmado &&
+                   p.AutorizaEmail &&
+                   !string.IsNullOrWhiteSpace(p.Email));
+    }
+
+    private async Task ExecutarSorteioAsync(
+    Guid grupoId, bool realizarSorteio)
+{
+    if (processando)
+    {
+        return;
+    }
+
+    var grupo = grupos.FirstOrDefault(g => g.Id == grupoId);
+
+    if (grupo is null)
+    {
+        return;
+    }
+
+    if (realizarSorteio && grupo.SorteioRealizado)
+    {
+        return;
+    }
+
+    await ExecutarAsync(async () =>
+    {
+        string mensagem = realizarSorteio
+            ? "Confirma o sorteio e o envio dos resultados? O sorteio não poderá ser desfeito."
+            : "Enviar os resultados pendentes?";
+
+        if (!await JS.InvokeAsync<bool>("confirm", mensagem))
+        {
+            return string.Empty;
+        }
+
+        await using (var db =
+            await DbFactory.CreateDbContextAsync())
+        {
+            await BuscarGrupoAsync(
+                db, grupoId, realizarSorteio);
+        }
+
+        string organizadorId = await ObterUsuarioIdAsync();
+
+        var resultado = await EnvioService.ProcessarAsync(
+            grupoId, organizadorId, realizarSorteio);
+
+        if (resultado.Falhas > 0)
+        {
+            erro =
+                $"{resultado.Falhas} envio(s) falharam. " +
+                "Confira a pasta Enviados antes de reenviar.";
+        }
+
+        return $"{resultado.Enviados} e-mail(s) aceito(s) pelo servidor.";
+    });
+}
+
+    private string GerarLink(Guid grupoId)
+    {
+        return Navigation
+            .ToAbsoluteUri($"participar/{grupoId}")
+            .ToString();
+    }
+
+    private async Task CopiarLinkAsync(Guid grupoId)
+    {
+        try
+        {
+            await JS.InvokeVoidAsync(
+                "navigator.clipboard.writeText",
+                GerarLink(grupoId));
+
+            sucesso = "Link copiado.";
+        }
+        catch (JSException)
+        {
+            erro = "Copie o link manualmente.";
+        }
+    }
+
+    private string FormatarValor(decimal valor)
+    {
+        return valor.ToString(
+            "C", new CultureInfo("pt-BR"));
+    }
+}

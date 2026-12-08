@@ -1,0 +1,478 @@
+
+@page "/gerenciar-participantes"
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+@using AmigoOculto.Models
+@using AmigoOculto.Data
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthProvider
+
+<PageTitle>Participantes - Papelzinho</PageTitle>
+
+<h1>Gerenciar participantes</h1>
+
+<p>Consulte, edite ou remova participantes dos seus grupos.</p>
+
+<a href="/meus-grupos"
+   class="btn btn-outline-secondary mb-3">
+
+    Voltar para meus grupos
+
+</a>
+
+@if (!string.IsNullOrEmpty(erro))
+{
+    <div class="alert alert-danger">
+        @erro
+    </div>
+}
+
+@if (!string.IsNullOrEmpty(sucesso))
+{
+    <div class="alert alert-success">
+        @sucesso
+    </div>
+}
+
+@if (carregando)
+{
+    <p>Carregando participantes...</p>
+}
+else if (grupos.Count == 0)
+{
+    <div class="alert alert-info">
+        Nenhum grupo cadastrado.
+    </div>
+}
+else
+{
+    @foreach (var grupo in grupos)
+    {
+        <div class="card mb-4">
+
+            <div class="card-body">
+
+                <h3>@grupo.Nome</h3>
+
+                <p>
+                    Total de participantes:
+                    @grupo.Participantes.Count
+                </p>
+
+                @if (grupo.SorteioRealizado)
+                {
+                    <div class="alert alert-secondary">
+                        Sorteio realizado.
+                        Alterações bloqueadas.
+                    </div>
+                }
+
+                @if (grupo.Participantes.Count == 0)
+                {
+                    <p class="text-muted">
+                        Nenhum participante cadastrado.
+                    </p>
+                }
+
+                @foreach (var participante in grupo.Participantes
+                    .OrderBy(p => p.Nome))
+                {
+                    <div class="border rounded p-3 mb-2">
+
+                        <strong>@participante.Nome</strong>
+
+                        <p class="text-muted mb-2">
+                            @(participante.Email ?? "E-mail não cadastrado")
+                        </p>
+
+                        @if (!grupo.SorteioRealizado)
+                        {
+                            <button class="btn btn-outline-primary btn-sm"
+                                    disabled="@processando"
+                                    @onclick="() => AbrirEdicao(grupo.Id, participante)">
+
+                                Editar nome
+
+                            </button>
+
+                            <button class="btn btn-outline-danger btn-sm"
+                                    disabled="@processando"
+                                    @onclick="() => SolicitarExclusao(grupo.Id, participante)">
+
+                                Remover
+
+                            </button>
+                        }
+
+                        @if (!grupo.SorteioRealizado &&
+                             participanteSelecionadoId == participante.Id)
+                        {
+                            <hr />
+
+                            @if (confirmandoExclusao)
+                            {
+                                <div class="alert alert-danger">
+
+                                    <p>
+                                        Deseja remover
+                                        <strong>@participante.Nome</strong>
+                                        deste grupo?
+                                    </p>
+
+                                    <p>
+                                        Suas sugestões de presentes
+                                        também serão excluídas.
+                                    </p>
+
+                                    <button class="btn btn-danger"
+                                            disabled="@processando"
+                                            @onclick="ExcluirParticipante">
+
+                                        Confirmar exclusão
+
+                                    </button>
+
+                                    <button class="btn btn-secondary"
+                                            disabled="@processando"
+                                            @onclick="Cancelar">
+
+                                        Cancelar
+
+                                    </button>
+
+                                </div>
+                            }
+                            else
+                            {
+                                <div class="mb-3">
+
+                                    <label class="form-label">
+                                        Nome do participante
+                                    </label>
+
+                                    <input class="form-control"
+                                           maxlength="120"
+                                           disabled="@processando"
+                                           @bind="nomeParticipante" />
+
+                                </div>
+
+                                <button class="btn btn-success"
+                                        disabled="@processando"
+                                        @onclick="SalvarAlteracoes">
+
+                                    Salvar alterações
+
+                                </button>
+
+                                <button class="btn btn-outline-secondary"
+                                        disabled="@processando"
+                                        @onclick="Cancelar">
+
+                                    Cancelar
+
+                                </button>
+                            }
+                        }
+
+                    </div>
+                }
+
+                @if (!grupo.SorteioRealizado &&
+                     grupo.Participantes.Count < 3)
+                {
+                    <div class="alert alert-warning mt-3">
+
+                        São necessários pelo menos
+                        três participantes para realizar
+                        o sorteio.
+
+                    </div>
+                }
+
+            </div>
+
+        </div>
+    }
+}
+
+@code {
+    private List<Grupo> grupos = new();
+
+    private Guid? grupoSelecionadoId;
+
+    private Guid? participanteSelecionadoId;
+
+    private string nomeParticipante = string.Empty;
+
+    private string erro = string.Empty;
+
+    private string sucesso = string.Empty;
+
+    private bool carregando;
+
+    private bool processando;
+
+    private bool confirmandoExclusao;
+
+    protected override async Task OnInitializedAsync()
+    {
+        await CarregarGrupos();
+    }
+
+    private async Task<string?> ObterUsuarioIdAsync()
+    {
+        var estado =
+            await AuthProvider.GetAuthenticationStateAsync();
+
+        var usuario = estado.User;
+
+        if (usuario.Identity?.IsAuthenticated != true)
+        {
+            return null;
+        }
+
+        return usuario.FindFirstValue(
+            ClaimTypes.NameIdentifier);
+    }
+
+    private async Task CarregarGrupos()
+    {
+        carregando = true;
+
+        try
+        {
+            string? usuarioId =
+                await ObterUsuarioIdAsync();
+
+            if (string.IsNullOrWhiteSpace(usuarioId))
+            {
+                grupos.Clear();
+
+                Cancelar();
+
+                erro = "Acesso não autorizado.";
+
+                return;
+            }
+
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            grupos = await db.Grupos
+                .AsNoTracking()
+                .Where(g => g.OrganizadorId == usuarioId)
+                .Include(g => g.Participantes)
+                .OrderBy(g => g.DataConfraternizacao)
+                .ToListAsync();
+        }
+        catch (Exception)
+        {
+            grupos.Clear();
+
+            Cancelar();
+
+            erro = "Não foi possível carregar os participantes.";
+        }
+        finally
+        {
+            carregando = false;
+        }
+    }
+
+    private void AbrirEdicao(
+        Guid grupoId,
+        Participante participante)
+    {
+        if (processando)
+        {
+            return;
+        }
+
+        grupoSelecionadoId = grupoId;
+
+        participanteSelecionadoId = participante.Id;
+
+        nomeParticipante = participante.Nome;
+
+        confirmandoExclusao = false;
+
+        erro = string.Empty;
+
+        sucesso = string.Empty;
+    }
+
+    private void SolicitarExclusao(
+        Guid grupoId,
+        Participante participante)
+    {
+        if (processando)
+        {
+            return;
+        }
+
+        grupoSelecionadoId = grupoId;
+
+        participanteSelecionadoId = participante.Id;
+
+        confirmandoExclusao = true;
+
+        erro = string.Empty;
+
+        sucesso = string.Empty;
+    }
+
+    private async Task SalvarAlteracoes()
+    {
+        await ExecutarOperacaoAsync(excluir: false);
+    }
+
+    private async Task ExcluirParticipante()
+    {
+        if (!confirmandoExclusao)
+        {
+            return;
+        }
+
+        await ExecutarOperacaoAsync(excluir: true);
+    }
+
+    private async Task ExecutarOperacaoAsync(bool excluir)
+    {
+        if (processando ||
+            grupoSelecionadoId is null ||
+            participanteSelecionadoId is null)
+        {
+            return;
+        }
+
+        erro = string.Empty;
+
+        sucesso = string.Empty;
+
+        if (!excluir &&
+            (string.IsNullOrWhiteSpace(nomeParticipante) ||
+             nomeParticipante.Trim().Length > 120))
+        {
+            erro = "Informe um nome válido de até 120 caracteres.";
+
+            return;
+        }
+
+        processando = true;
+
+        Guid grupoId = grupoSelecionadoId.Value;
+
+        Guid participanteId =
+            participanteSelecionadoId.Value;
+
+        try
+        {
+            string? usuarioId =
+                await ObterUsuarioIdAsync();
+
+            if (string.IsNullOrWhiteSpace(usuarioId))
+            {
+                erro = "Acesso não autorizado.";
+
+                return;
+            }
+
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            await using var transacao =
+                await db.Database.BeginTransactionAsync();
+
+            var grupo = await db.Grupos
+                .FirstOrDefaultAsync(g =>
+                    g.Id == grupoId &&
+                    g.OrganizadorId == usuarioId);
+
+            if (grupo is null)
+            {
+                erro = "Grupo não encontrado ou acesso não autorizado.";
+
+                Cancelar();
+
+                return;
+            }
+
+            bool possuiResultados = await db.Sorteios
+                .AnyAsync(s => s.GrupoId == grupoId);
+
+            if (grupo.SorteioRealizado || possuiResultados)
+            {
+                erro = "Não é possível alterar um sorteio realizado.";
+
+                Cancelar();
+
+                return;
+            }
+
+            var participante = await db.Participantes
+                .FirstOrDefaultAsync(p =>
+                    p.Id == participanteId &&
+                    p.GrupoId == grupoId);
+
+            if (participante is null)
+            {
+                erro = "Participante não encontrado.";
+
+                Cancelar();
+
+                return;
+            }
+
+            if (excluir)
+            {
+                db.Participantes.Remove(participante);
+            }
+            else
+            {
+                participante.Nome =
+                    nomeParticipante.Trim();
+            }
+
+            await db.SaveChangesAsync();
+
+            await transacao.CommitAsync();
+
+            sucesso = excluir
+                ? "Participante removido com sucesso!"
+                : "Participante atualizado com sucesso!";
+
+            Cancelar();
+        }
+        catch (Exception ex)
+        {
+            erro = "Não foi possível concluir a operação.";
+
+            Console.WriteLine(
+                $"Erro ao gerenciar participante: {ex.GetType().Name}");
+        }
+        finally
+        {
+            await CarregarGrupos();
+
+            processando = false;
+        }
+    }
+
+    private void Cancelar()
+    {
+        grupoSelecionadoId = null;
+
+        participanteSelecionadoId = null;
+
+        nomeParticipante = string.Empty;
+
+        confirmandoExclusao = false;
+    }
+}

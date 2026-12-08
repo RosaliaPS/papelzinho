@@ -1,0 +1,57 @@
+﻿@page
+@model RegisterConfirmationModel
+
+@{
+    ViewData["Title"] = "Confirme seu cadastro | Papelzinho";
+}
+
+<div class="auth-shell">
+    <div class="card auth-card">
+        <div class="card-body">
+
+            <partial name="_AuthBrand" />
+
+            <h1 class="auth-heading">
+                Confirme seu e-mail
+            </h1>
+
+            @if (TempData["AvisoConfirmacao"] is string aviso)
+            {
+                <div class="auth-feedback auth-feedback-error"
+                     role="alert">
+                    @aviso
+                </div>
+            }
+            else
+            {
+                <div class="auth-feedback auth-feedback-success"
+                     role="status">
+                    Sua conta foi criada com sucesso!
+                </div>
+            }
+
+            <p class="auth-description">
+                Acesse sua caixa de entrada e confirme
+                seu endereço de e-mail para começar
+                a organizar seus amigos ocultos.
+            </p>
+
+            <div class="auth-feedback auth-feedback-info">
+                Não encontrou a mensagem?
+                Confira também sua caixa de spam.
+            </div>
+
+            <a asp-page="./Login"
+               class="btn auth-primary">
+                Voltar para o login
+            </a>
+
+            <div class="auth-links mt-3">
+                <a asp-page="./ResendEmailConfirmation">
+                    Reenviar confirmação
+                </a>
+            </div>
+
+        </div>
+    </div>
+</div>

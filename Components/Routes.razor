@@ -1,0 +1,46 @@
+﻿
+@using Microsoft.AspNetCore.Components.Authorization
+
+<Router AppAssembly="typeof(Program).Assembly">
+
+    <Found Context="routeData">
+
+        <AuthorizeRouteView
+            RouteData="routeData"
+            DefaultLayout="typeof(Layout.MainLayout)">
+
+            <NotAuthorized>
+
+                <h3>Acesso restrito</h3>
+
+                <p>
+                    Entre na sua conta para acessar esta página.
+                </p>
+
+                <a href="/Identity/Account/Login"
+                   class="btn btn-primary">
+                    Entrar
+                </a>
+
+                <a href="/Identity/Account/Register"
+                   class="btn btn-outline-primary">
+                    Criar conta
+                </a>
+
+            </NotAuthorized>
+
+            <Authorizing>
+
+                <p>Verificando acesso...</p>
+
+            </Authorizing>
+
+        </AuthorizeRouteView>
+
+        <FocusOnNavigate
+            RouteData="routeData"
+            Selector="h1" />
+
+    </Found>
+
+</Router>

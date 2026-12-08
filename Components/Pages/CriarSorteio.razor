@@ -1,0 +1,184 @@
+
+@page "/criar-sorteio"
+@rendermode InteractiveServer
+@attribute [Authorize]
+
+@using AmigoOculto.Models
+@using AmigoOculto.Data
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.AspNetCore.Authorization
+@using Microsoft.AspNetCore.Components.Authorization
+@using System.Security.Claims
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject AuthenticationStateProvider AuthProvider
+@inject NavigationManager Navigation
+
+<PageTitle>Criar grupo - Papelzinho</PageTitle>
+
+<h1>Criar amigo oculto</h1>
+
+<p>Preencha as informações do seu grupo.</p>
+
+<div class="mb-3">
+
+    <label class="form-label">Nome do grupo</label>
+
+    <input class="form-control"
+           placeholder="Ex: Amigo oculto da família"
+           @bind="nomeGrupo" />
+
+</div>
+
+<div class="row mb-3">
+
+    <div class="col-md-6">
+
+        <label class="form-label">Valor mínimo (R$)</label>
+
+        <input type="number"
+               class="form-control"
+               min="0.01"
+               step="0.01"
+               @bind="valorMinimo" />
+
+    </div>
+
+    <div class="col-md-6">
+
+        <label class="form-label">Valor máximo (R$)</label>
+
+        <input type="number"
+               class="form-control"
+               min="0.01"
+               step="0.01"
+               @bind="valorMaximo" />
+
+    </div>
+
+</div>
+
+<div class="mb-3">
+
+    <label class="form-label">
+        Data da confraternização
+    </label>
+
+    <input type="date"
+           class="form-control"
+           @bind="dataConfraternizacao" />
+
+</div>
+
+<button type="button"
+        class="btn btn-primary"
+        disabled="@salvando"
+        @onclick="CriarGrupo">
+
+    @(salvando ? "Salvando..." : "Criar grupo")
+
+</button>
+
+@if (!string.IsNullOrEmpty(erro))
+{
+    <div class="alert alert-danger mt-3">
+        @erro
+    </div>
+}
+
+@code {
+    private string nomeGrupo = string.Empty;
+
+    private decimal valorMinimo = 50m;
+    private decimal valorMaximo = 100m;
+
+    private DateTime dataConfraternizacao = DateTime.Today;
+
+    private bool salvando;
+
+    private string erro = string.Empty;
+
+    private async Task CriarGrupo()
+    {
+        if (salvando)
+        {
+            return;
+        }
+
+        erro = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(nomeGrupo))
+        {
+            erro = "Informe o nome do grupo.";
+            return;
+        }
+
+        if (valorMinimo <= 0 || valorMaximo <= 0)
+        {
+            erro = "Os valores devem ser maiores que zero.";
+            return;
+        }
+
+        if (valorMaximo < valorMinimo)
+        {
+            erro = "O valor máximo não pode ser menor que o mínimo.";
+            return;
+        }
+
+        if (dataConfraternizacao.Date < DateTime.Today)
+        {
+            erro = "A data não pode estar no passado.";
+            return;
+        }
+
+        salvando = true;
+
+        try
+        {
+            var estado =
+                await AuthProvider.GetAuthenticationStateAsync();
+
+            var usuario = estado.User;
+
+            string? organizadorId = usuario.FindFirstValue(
+                ClaimTypes.NameIdentifier);
+
+            if (usuario.Identity?.IsAuthenticated != true ||
+                string.IsNullOrWhiteSpace(organizadorId))
+            {
+                erro = "Você precisa entrar na sua conta.";
+                return;
+            }
+
+            var grupo = new Grupo
+            {
+                Nome = nomeGrupo.Trim(),
+
+                OrganizadorId = organizadorId,
+
+                ValorMinimo = valorMinimo,
+
+                ValorMaximo = valorMaximo,
+
+                DataConfraternizacao = dataConfraternizacao
+            };
+
+            await using var db =
+                await DbFactory.CreateDbContextAsync();
+
+            db.Grupos.Add(grupo);
+
+            await db.SaveChangesAsync();
+
+            Navigation.NavigateTo("/meus-grupos");
+        }
+        catch (DbUpdateException)
+        {
+            erro = "Não foi possível criar o grupo.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+}

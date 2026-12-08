@@ -1,0 +1,422 @@
+
+@using AmigoOculto.Models
+@using AmigoOculto.Data
+@using AmigoOculto.Services
+@using Microsoft.EntityFrameworkCore
+@using Microsoft.Extensions.Configuration
+@using System.Globalization
+@using System.Net.Mail
+
+@inject IDbContextFactory<AppDbContext> DbFactory
+@inject IConfiguration Configuracao
+
+<h3>Cadastro de participante</h3>
+
+<div class="participant-form"
+     aria-busy="@(salvando ? "true" : "false")">
+
+    <div class="participant-budget">
+
+        <span>Faixa de valores dos presentes</span>
+
+        <strong>
+            @GrupoAtual.ValorMinimo.ToString("C", new CultureInfo("pt-BR"))
+            a
+            @GrupoAtual.ValorMaximo.ToString("C", new CultureInfo("pt-BR"))
+        </strong>
+
+    </div>
+
+    @if (!string.IsNullOrEmpty(sucesso))
+    {
+        <div class="auth-feedback auth-feedback-success"
+             role="status">
+
+            @sucesso
+
+        </div>
+    }
+
+    @if (!string.IsNullOrEmpty(erro))
+    {
+        <div class="auth-feedback auth-feedback-error"
+             role="alert">
+
+            @erro
+
+        </div>
+    }
+
+    @if (GrupoAtual.SorteioRealizado)
+    {
+        <div class="auth-feedback auth-feedback-info">
+
+            As inscrições deste grupo estão encerradas.
+
+        </div>
+    }
+    else
+    {
+        <h2 class="mb-3">Seus dados</h2>
+
+        <div class="mb-3">
+
+            <label for="participante-nome"
+                   class="form-label">
+
+                Nome completo
+
+            </label>
+
+            <input id="participante-nome"
+                   class="form-control"
+                   maxlength="120"
+                   autocomplete="name"
+                   placeholder="Como podemos chamar você?"
+                   aria-required="true"
+                   disabled="@salvando"
+                   @bind="nome" />
+
+        </div>
+
+        <div class="mb-4">
+
+            <label for="participante-email"
+                   class="form-label">
+
+                E-mail
+
+            </label>
+
+            <input id="participante-email"
+                   type="email"
+                   class="form-control"
+                   maxlength="254"
+                   autocomplete="email"
+                   placeholder="seuemail@exemplo.com"
+                   aria-required="true"
+                   disabled="@salvando"
+                   @bind="email" />
+
+            <p class="participant-description mt-2">
+                Você receberá a confirmação e o resultado
+                do sorteio neste endereço.
+            </p>
+
+        </div>
+
+        <h2>Sugestões de presentes</h2>
+
+        <p class="participant-description">
+            Você pode informar até quatro sugestões
+            para ajudar quem tirar seu nome.
+            Esta etapa é opcional.
+        </p>
+
+        <div class="participant-gifts">
+
+            @foreach (var i in Enumerable.Range(0, 4))
+            {
+                <fieldset class="participant-gift"
+                          disabled="@salvando">
+
+                    <legend>
+
+                        Presente @(i + 1)
+
+                        <span class="participant-optional">
+                            (opcional)
+                        </span>
+
+                    </legend>
+
+                    <label for="@($"presente-{i}")"
+                           class="form-label">
+
+                        Descrição
+
+                    </label>
+
+                    <input id="@($"presente-{i}")"
+                           class="form-control mb-3"
+                           maxlength="200"
+                           placeholder="Ex.: Livro, camiseta..."
+                           @bind="presentes[i]" />
+
+                    <label for="@($"link-presente-{i}")"
+                           class="form-label">
+
+                        Link do produto
+
+                    </label>
+
+                    <input id="@($"link-presente-{i}")"
+                           type="url"
+                           class="form-control"
+                           maxlength="2048"
+                           placeholder="https://"
+                           @bind="links[i]" />
+
+                </fieldset>
+            }
+
+        </div>
+
+        <div class="participant-consent">
+
+            <div class="form-check">
+
+                <input type="checkbox"
+                       id="autorizaEmail"
+                       class="form-check-input"
+                       aria-required="true"
+                       disabled="@salvando"
+                       @bind="autorizaEmail" />
+
+                <label for="autorizaEmail"
+                       class="form-check-label">
+
+                    Autorizo o recebimento de e-mails
+                    relacionados a este amigo oculto.
+
+                </label>
+
+            </div>
+
+        </div>
+
+        <button type="button"
+                class="btn participant-submit"
+                disabled="@salvando"
+                @onclick="CadastrarParticipanteAsync">
+
+            @if (salvando)
+            {
+                <span class="spinner-border spinner-border-sm me-2"
+                      aria-hidden="true">
+                </span>
+
+                <span>Realizando cadastro...</span>
+            }
+            else
+            {
+                <span>Participar do amigo oculto</span>
+            }
+
+        </button>
+
+        <p class="participant-note">
+
+            Após o cadastro, confirme seu endereço de e-mail.
+            Caso não encontre a mensagem, confira a pasta de spam.
+
+        </p>
+    }
+
+</div>
+
+@code {
+    [Parameter]
+    public Grupo GrupoAtual { get; set; } = default!;
+
+    private string nome = string.Empty;
+
+    private string email = string.Empty;
+
+    private string[] presentes = new string[4];
+
+    private string[] links = new string[4];
+
+    private bool autorizaEmail;
+
+    private bool salvando;
+
+    private string erro = string.Empty;
+
+    private string sucesso = string.Empty;
+
+    private async Task CadastrarParticipanteAsync()
+    {
+        if (salvando)
+        {
+            return;
+        }
+
+        erro = string.Empty;
+        sucesso = string.Empty;
+
+        if (string.IsNullOrWhiteSpace(nome) ||
+            nome.Trim().Length > 120)
+        {
+            erro = "Informe um nome válido.";
+            return;
+        }
+
+        string emailNormalizado =
+            email.Trim().ToLowerInvariant();
+
+        if (emailNormalizado.Length > 254 ||
+            !MailAddress.TryCreate(
+                emailNormalizado, out var endereco) ||
+            endereco.Address != emailNormalizado)
+        {
+            erro = "Informe um e-mail válido.";
+            return;
+        }
+
+        if (!autorizaEmail)
+        {
+            erro = "Você precisa autorizar o recebimento dos e-mails.";
+            return;
+        }
+
+        var participante = new Participante
+        {
+            Nome = nome.Trim(),
+            Email = emailNormalizado,
+            AutorizaEmail = true,
+            GrupoId = GrupoAtual.Id
+        };
+
+        for (int i = 0; i < 4; i++)
+        {
+            string descricao = presentes[i]?.Trim() ?? "";
+            string link = links[i]?.Trim() ?? "";
+
+            if (descricao.Length > 200 || link.Length > 2048)
+            {
+                erro = "Uma das sugestões ultrapassa o limite de caracteres.";
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(descricao))
+            {
+                if (!string.IsNullOrWhiteSpace(link))
+                {
+                    erro = $"Informe a descrição do presente {i + 1}.";
+                    return;
+                }
+
+                continue;
+            }
+
+            if (!string.IsNullOrWhiteSpace(link) &&
+                (!Uri.TryCreate(link, UriKind.Absolute, out var uri) ||
+                 (uri.Scheme != "http" && uri.Scheme != "https")))
+            {
+                erro = $"O link do presente {i + 1} é inválido.";
+                return;
+            }
+
+            participante.Sugestoes.Add(
+                new SugestaoPresente
+                {
+                    ParticipanteId = participante.Id,
+                    Descricao = descricao,
+                    Link = string.IsNullOrWhiteSpace(link)
+                        ? null
+                        : link
+                });
+        }
+
+        salvando = true;
+
+        try
+        {
+            var servico = new ConfirmacaoEmailService(
+                DbFactory,
+                Configuracao);
+
+            string token =
+                servico.PrepararConfirmacao(participante);
+
+            await using (var db =
+                await DbFactory.CreateDbContextAsync())
+            {
+                await using var transacao =
+                    await db.Database.BeginTransactionAsync();
+
+                var grupo = await db.Grupos
+                    .FirstOrDefaultAsync(g =>
+                        g.Id == GrupoAtual.Id);
+
+                if (grupo is null ||
+                    grupo.SorteioRealizado ||
+                    string.IsNullOrEmpty(grupo.OrganizadorId))
+                {
+                    erro = "Este grupo não está disponível.";
+                    return;
+                }
+
+                bool emailCadastrado =
+                    await db.Participantes.AnyAsync(p =>
+                        p.GrupoId == GrupoAtual.Id &&
+                        p.Email == emailNormalizado);
+
+                if (emailCadastrado)
+                {
+                    erro =
+                        "Este e-mail já está cadastrado no grupo. " +
+                        "Se necessário, solicite ajuda ao organizador.";
+
+                    return;
+                }
+
+                db.Participantes.Add(participante);
+
+                await db.SaveChangesAsync();
+
+                await transacao.CommitAsync();
+            }
+
+            GrupoAtual.Participantes.Add(participante);
+
+            LimparFormulario();
+
+            try
+            {
+                await servico.EnviarConfirmacaoAsync(
+                    participante,
+                    token);
+
+                sucesso =
+                    "Cadastro realizado! Confira seu e-mail " +
+                    "e confirme seu endereço. " +
+                    "Lembre-se de verificar a pasta de spam.";
+            }
+            catch (Exception ex)
+            {
+                sucesso = "Seu cadastro foi salvo.";
+
+                erro =
+                    "Não foi possível concluir o envio da confirmação. " +
+                    "Solicite um reenvio ao organizador.";
+
+                Console.WriteLine(
+                    $"Falha no envio: {ex.GetType().Name}");
+            }
+        }
+        catch (DbUpdateException)
+        {
+            erro = "Não foi possível salvar o cadastro.";
+        }
+        catch (Exception)
+        {
+            erro = "Ocorreu um erro durante o cadastro.";
+        }
+        finally
+        {
+            salvando = false;
+        }
+    }
+
+    private void LimparFormulario()
+    {
+        nome = string.Empty;
+        email = string.Empty;
+        autorizaEmail = false;
+
+        presentes = new string[4];
+        links = new string[4];
+    }
+}

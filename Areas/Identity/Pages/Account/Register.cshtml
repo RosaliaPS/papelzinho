@@ -1,0 +1,118 @@
+﻿@page
+@model RegisterModel
+
+@{
+    ViewData["Title"] = "Criar conta | Papelzinho";
+}
+
+<div class="auth-shell">
+    <div class="card auth-card">
+        <div class="card-body">
+
+            <partial name="_AuthBrand" />
+
+            <h1 class="auth-heading">
+                Crie sua conta
+            </h1>
+
+            <p class="auth-description">
+                Organize seus amigos ocultos
+                de forma simples e segura.
+            </p>
+
+            <form id="registerForm"
+                  asp-route-returnUrl="@Model.ReturnUrl"
+                  method="post">
+
+                <div asp-validation-summary="ModelOnly"
+                     class="text-danger mb-3"
+                     role="alert">
+                </div>
+
+                <div class="mb-3">
+
+                    <label asp-for="Input.Email"
+                           class="form-label">
+                        E-mail
+                    </label>
+
+                    <input asp-for="Input.Email"
+                           class="form-control"
+                           autocomplete="username"
+                           placeholder="seuemail@exemplo.com" />
+
+                    <span asp-validation-for="Input.Email"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <div class="mb-3">
+
+                    <label asp-for="Input.Password"
+                           class="form-label">
+                        Senha
+                    </label>
+
+                    <input asp-for="Input.Password"
+                           class="form-control"
+                           autocomplete="new-password"
+                           placeholder="Crie uma senha" />
+
+                    <span asp-validation-for="Input.Password"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <partial name="_PasswordRequirements" />
+
+                <div class="mb-4">
+
+                    <label asp-for="Input.ConfirmPassword"
+                           class="form-label">
+                        Confirmar senha
+                    </label>
+
+                    <input asp-for="Input.ConfirmPassword"
+                           class="form-control"
+                           autocomplete="new-password"
+                           placeholder="Repita sua senha" />
+
+                    <span asp-validation-for="Input.ConfirmPassword"
+                          class="text-danger">
+                    </span>
+
+                </div>
+
+                <button id="registerSubmit"
+                        type="submit"
+                        class="btn auth-primary">
+
+                    Criar minha conta
+
+                </button>
+
+            </form>
+
+            <div class="auth-divider"></div>
+
+            <p class="auth-switch-text">
+                Já possui uma conta?
+            </p>
+
+            <a asp-page="./Login"
+               asp-route-returnUrl="@Model.ReturnUrl"
+               class="btn auth-secondary">
+
+                Entrar
+
+            </a>
+
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

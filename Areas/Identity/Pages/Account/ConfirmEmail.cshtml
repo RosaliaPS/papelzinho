@@ -1,0 +1,68 @@
+﻿@page
+@model ConfirmEmailModel
+
+@{
+    ViewData["Title"] = "Confirmação de e-mail | Papelzinho";
+
+    var mensagem = Model.StatusMessage ?? "";
+
+    var possuiErro = mensagem.StartsWith("Error:");
+
+    var mensagemExibida = possuiErro
+        ? mensagem.Substring(6).Trim()
+        : mensagem;
+}
+
+<div class="auth-shell">
+    <div class="card auth-card">
+        <div class="card-body">
+
+            <partial name="_AuthBrand" />
+
+            @if (possuiErro)
+            {
+                <h1 class="auth-heading">
+                    Não foi possível confirmar
+                </h1>
+
+                <div class="auth-feedback auth-feedback-error"
+                     role="alert">
+                    @mensagemExibida
+                </div>
+
+                <a asp-page="./ResendEmailConfirmation"
+                   class="btn auth-primary">
+                    Solicitar novo link
+                </a>
+            }
+            else
+            {
+                <h1 class="auth-heading">
+                    E-mail confirmado!
+                </h1>
+
+                <div class="auth-feedback auth-feedback-success"
+                     role="status">
+                    @mensagemExibida
+                </div>
+
+                <p class="auth-description">
+                    Agora você já pode acessar sua conta
+                    e organizar seus amigos ocultos.
+                </p>
+
+                <a asp-page="./Login"
+                   class="btn auth-primary">
+                    Entrar na minha conta
+                </a>
+            }
+
+            <div class="auth-links mt-3">
+                <a href="/">
+                    Voltar para o início
+                </a>
+            </div>
+
+        </div>
+    </div>
+</div>
