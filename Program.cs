@@ -8,8 +8,30 @@ using Microsoft.AspNetCore.Components.Authorization;
 using Microsoft.AspNetCore.Identity.UI.Services;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.DataProtection;
 
 var builder = WebApplication.CreateBuilder(args);
+
+var noMonster = builder.Configuration["Papelzinho:Hospedagem"]
+    == "MonsterASP";
+
+if (noMonster)
+{
+    var pastaPrivada = Path.GetFullPath(
+        Path.Combine(
+            builder.Environment.ContentRootPath,
+            "..", "private"));
+
+    Directory.CreateDirectory(pastaPrivada);
+
+    builder.Configuration["ConnectionStrings:DefaultConnection"] =
+        $"Data Source={Path.Combine(pastaPrivada, "papelzinho.db")}";
+
+    builder.Services.AddDataProtection()
+        .PersistKeysToFileSystem(
+            new DirectoryInfo(Path.Combine(pastaPrivada, "keys")))
+        .SetApplicationName("Papelzinho");
+}
 
 builder.Services.AddRazorComponents()
     .AddInteractiveServerComponents();
@@ -137,6 +159,17 @@ builder.Services.AddRateLimiter(options =>
 });
 
 var app = builder.Build();
+
+if (noMonster)
+{
+    using var scope = app.Services.CreateScope();
+
+    var db = scope.ServiceProvider
+        .GetRequiredService<AppDbContext>();
+
+    await db.Database.MigrateAsync();
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler(
